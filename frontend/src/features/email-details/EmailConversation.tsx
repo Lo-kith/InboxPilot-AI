@@ -1,4 +1,4 @@
-import { useInboxStore } from '../../stores/inboxStore';
+﻿import { useInboxStore } from '../../stores/inboxStore';
 import type { EmailRecord } from '../../types';
 import { StatusPill } from '../../components/StatusPill';
 import { TicketDetails } from '../ticket-details/TicketDetails';
@@ -15,7 +15,6 @@ export function EmailConversation({ email }: EmailConversationProps) {
   const review = useInboxStore((state) => state.reviews[email.id]);
 
   const suggestedReply = suggestion?.suggestion.result.suggestedReply ?? processed?.suggestedReply ?? '';
-  const generationSource = suggestion?.suggestion.generationSource ?? processed?.generationSource;
   const approvalLabel = review?.status ?? 'pending';
 
   return (
@@ -47,11 +46,6 @@ export function EmailConversation({ email }: EmailConversationProps) {
               Suggested reply for this problem
             </div>
             <div className="flex items-center gap-2">
-              {generationSource && (
-                <span className="text-[10px] text-slate-400">
-                  {generationSource === 'qwen' ? 'Qwen draft' : 'Safe fallback'}
-                </span>
-              )}
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${getStatusColor(approvalLabel)}`}>
                 {approvalLabel === 'pending' ? 'Needs approval' : approvalLabel}
               </span>
@@ -62,7 +56,7 @@ export function EmailConversation({ email }: EmailConversationProps) {
             <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4">
               <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500">
                 <span className="font-semibold text-slate-700">InboxPilot AI draft</span>
-                <span>→ {email.sender}</span>
+                <span>â†’ {email.sender}</span>
                 <span className="ml-auto rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
                   Human approval required before sending
                 </span>
@@ -100,3 +94,4 @@ export function EmailConversation({ email }: EmailConversationProps) {
     </section>
   );
 }
+

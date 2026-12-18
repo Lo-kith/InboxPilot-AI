@@ -1,4 +1,4 @@
-import { Archive, Clock, Mail, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, Clock, Mail, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { useInboxStore } from '../../stores/inboxStore';
 import type { EmailRecord } from '../../types';
 
@@ -10,9 +10,17 @@ export function EmailActionBar({ email }: EmailActionBarProps) {
   const toggleStar = useInboxStore((state) => state.toggleStar);
   const toggleSnooze = useInboxStore((state) => state.toggleSnooze);
   const moveToFolder = useInboxStore((state) => state.moveToFolder);
+  const clearSelectedEmail = useInboxStore((state) => state.clearSelectedEmail);
 
   return (
     <div className="flex items-center gap-1 border-b border-slate-200 px-5 py-2 text-slate-500">
+      <button
+        onClick={clearSelectedEmail}
+        title="Back to inbox"
+        className="mr-1 rounded p-2 hover:bg-slate-100"
+      >
+        <ArrowLeft size={17} />
+      </button>
       <button
         onClick={() => void moveToFolder(email.id, 'inbox')}
         title="Move to inbox"
@@ -56,7 +64,7 @@ export function EmailActionBar({ email }: EmailActionBarProps) {
         <Archive size={17} />
       </button>
       <span className="ml-auto text-[11px] text-slate-400">
-        {email.isRead ? 'Read' : 'Unread'} · local state only
+        {email.isRead ? 'Read' : 'Unread'} Â· local state only
       </span>
     </div>
   );

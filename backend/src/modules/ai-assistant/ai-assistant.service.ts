@@ -68,6 +68,7 @@ export async function generateSuggestedReply(
     });
 
     if (!safetyValidation.isValid) {
+      console.warn('[AI safety fallback]', safetyValidation.reason);
       throw new Error(safetyValidation.reason ?? 'Generated reply failed safety validation.');
     }
 
@@ -79,6 +80,7 @@ export async function generateSuggestedReply(
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown AI generation error.';
+    console.warn('[AI generation fallback]', { email: input.email.subject, errorMessage });
     return createSafeFallback(input, errorMessage);
   }
 }

@@ -19,15 +19,8 @@ export function InboxView() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
-          <EmailList />
-          {selectedEmail ? (
-            <EmailConversation email={selectedEmail} />
-          ) : (
-            <div className="flex flex-1 items-center justify-center bg-white text-sm text-slate-400">
-              Select an email to view the conversation and AI suggestions.
-            </div>
-          )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {selectedEmail ? <EmailConversation email={selectedEmail} /> : <EmailList />}
         </div>
         {selectedEmail && <AiAssistantPanel email={selectedEmail} />}
       </div>

@@ -42,6 +42,7 @@ interface InboxState {
   setPriorityFilter: (priority: string) => void;
   setStatusFilter: (status: string) => void;
   selectEmail: (emailId: string) => Promise<void>;
+  clearSelectedEmail: () => void;
   toggleChecked: (emailId: string) => void;
   toggleStar: (emailId: string) => Promise<void>;
   toggleImportant: (emailId: string) => Promise<void>;
@@ -178,6 +179,8 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       }
     }
   },
+
+  clearSelectedEmail: () => set({ selectedEmailId: null }),
 
   toggleChecked: (emailId) => {
     set((state) => ({
