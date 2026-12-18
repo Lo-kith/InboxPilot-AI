@@ -123,4 +123,5 @@ export interface LocalDraft {
   to: string;
   subject: string;
   body: string;
+  createdAt?: string;
 }

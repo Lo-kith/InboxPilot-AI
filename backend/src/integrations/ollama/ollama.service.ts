@@ -48,9 +48,11 @@ export async function requestStructuredJson(
     stream: false,
     format: 'json',
     think: false,
+    keep_alive: '10m',
     options: {
-      num_predict: 768,
-      temperature: 0.2,
+      num_predict: 320,
+      temperature: 0.1,
+      num_ctx: 2048,
     },
   });
 

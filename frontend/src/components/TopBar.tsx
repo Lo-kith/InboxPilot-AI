@@ -1,4 +1,4 @@
-import { RefreshCw, Search, Settings, UserRound } from 'lucide-react';
+﻿import { RefreshCw, Search, Settings, UserRound } from 'lucide-react';
 import { useInboxStore } from '../stores/inboxStore';
 
 interface TopBarProps {
@@ -20,7 +20,7 @@ export function TopBar({ onOpenSettings }: TopBarProps) {
         </div>
         <div>
           <div className="text-sm font-semibold text-slate-800">InboxPilot AI</div>
-          <div className="text-[11px] text-slate-500">Support copilot · drafts only</div>
+          <div className="text-[11px] text-slate-500">Support copilot Â· drafts only</div>
         </div>
       </div>
 
@@ -37,10 +37,10 @@ export function TopBar({ onOpenSettings }: TopBarProps) {
       <div className="ml-auto flex items-center gap-2">
         <div className="mr-2 text-right">
           <div className="text-[11px] font-semibold text-slate-700">
-            {modelStatus ? (modelStatus.isModelAvailable ? modelStatus.model : 'Model unavailable') : 'Checking model...'}
+            {modelStatus ? (modelStatus.isModelAvailable ? 'AI ready' : 'AI unavailable') : 'Checking...'}
           </div>
           <div className="text-[10px] text-slate-500">
-            {modelStatus?.isAvailable ? 'Ollama connected' : modelStatus ? 'Ollama offline' : 'verifying Ollama'}
+            {modelStatus?.isAvailable ? 'Connected' : modelStatus ? 'Offline' : 'Checking'}
           </div>
         </div>
         <button
@@ -61,3 +61,4 @@ export function TopBar({ onOpenSettings }: TopBarProps) {
     </header>
   );
 }
+

@@ -9,9 +9,11 @@ export interface OllamaChatRequest {
   stream: false;
   format: 'json';
   think: false;
+  keep_alive?: string;
   options: {
     num_predict: number;
     temperature: number;
+    num_ctx?: number;
   };
 }
 

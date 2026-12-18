@@ -14,6 +14,17 @@ const apiClient = axios.create({
   timeout: 200_000,
 });
 
+export function getApiErrorMessage(error: unknown, fallbackMessage: string): string {
+  if (axios.isAxiosError(error)) {
+    if (error.response?.status === 404) {
+      return fallbackMessage;
+    }
+    const responseMessage = (error.response?.data as { message?: string; error?: string } | undefined)?.message;
+    return responseMessage ?? fallbackMessage;
+  }
+  return error instanceof Error ? error.message : fallbackMessage;
+}
+
 export async function fetchEmails(query = ''): Promise<EmailRecord[]> {
   const response = await apiClient.get<{ emails: EmailRecord[] }>('/emails', {
     params: query ? { query } : undefined,

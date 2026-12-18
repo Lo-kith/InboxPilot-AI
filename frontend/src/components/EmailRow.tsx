@@ -16,6 +16,7 @@ export function EmailRow({ email }: EmailRowProps) {
   const toggleChecked = useInboxStore((state) => state.toggleChecked);
   const toggleStar = useInboxStore((state) => state.toggleStar);
 
+  const isLocalDraft = email.id.startsWith('local-');
   const isSelected = selectedEmailId === email.id;
   const isChecked = checkedEmailIds.includes(email.id);
 
@@ -66,14 +67,14 @@ export function EmailRow({ email }: EmailRowProps) {
         {processed ? (
           <div className="flex items-center gap-1">
             <StatusPill label={processed.processingStatus} />
-            <span className="text-[9px] text-slate-400">
-              {processed.generationSource === 'qwen' ? 'Qwen' : 'Fallback'}
-            </span>
           </div>
         ) : (
-          <span className="text-[10px] text-slate-400">Not processed</span>
+          <span className="text-[10px] text-slate-400">
+            {isLocalDraft ? 'Local draft' : 'Not processed'}
+          </span>
         )}
       </div>
     </div>
   );
 }
+

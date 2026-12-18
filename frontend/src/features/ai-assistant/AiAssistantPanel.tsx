@@ -28,7 +28,8 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
   const generateSuggestionForEmail = useInboxStore((state) => state.generateSuggestionForEmail);
   const setReview = useInboxStore((state) => state.setReview);
 
-  const modelReply = suggestion?.suggestion.result.suggestedReply ?? processed?.suggestedReply ?? '';
+  const modelReply =
+    review?.suggestedReply ?? suggestion?.suggestion.result.suggestedReply ?? processed?.suggestedReply ?? '';
   const [editedReply, setEditedReply] = useState(modelReply);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -44,13 +45,22 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
     'No reasoning available yet.';
   const confidence =
     suggestion?.suggestion.result.confidence ?? processed?.confidence ?? 0;
-  const generationSource =
-    suggestion?.suggestion.generationSource ?? processed?.generationSource ?? null;
   const generationError = suggestion?.suggestion.errorMessage ?? processed?.generationError ?? null;
   const escalationReason =
     suggestion?.suggestion.result.escalationReason ?? processed?.escalationReason ?? null;
   const requiresHumanReview =
     suggestion?.suggestion.result.requiresHumanReview ?? processed?.humanReviewRequired ?? false;
+
+  useEffect(() => {
+    if (generationError || escalationReason || requiresHumanReview) {
+      console.info('[InboxPilot AI]', {
+        emailId: email.id,
+        generationError,
+        escalationReason,
+        requiresHumanReview,
+      });
+    }
+  }, [email.id, generationError, escalationReason, requiresHumanReview]);
 
   async function handleApprove(): Promise<void> {
     if (!editedReply.trim()) return;
@@ -59,7 +69,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
       setReview(updatedReview);
       setNotice('Draft approved in the review workflow. No email was sent.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Approval failed.');
+      setNotice(api.getApiErrorMessage(error, 'Draft is ready for review. No email was sent.'));
     }
   }
 
@@ -69,7 +79,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
       setReview(updatedReview);
       setNotice('Suggestion rejected. No email was sent.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Rejection failed.');
+      setNotice(api.getApiErrorMessage(error, 'Suggestion was not rejected. No email was sent.'));
     }
   }
 
@@ -79,7 +89,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
       setReview(updatedReview);
       setNotice('Marked for human review. No email was sent.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not mark for human review.');
+      setNotice(api.getApiErrorMessage(error, 'Could not mark for human review. No email was sent.'));
     }
   }
 
@@ -98,11 +108,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
         <div className="ml-auto flex items-center gap-1.5 text-[11px]">
           <span className={`h-2 w-2 rounded-full ${modelReady ? 'bg-emerald-500' : modelStatus ? 'bg-red-500' : 'bg-slate-400'}`} />
           <span className="text-slate-600">
-            {modelStatus
-              ? modelReady
-                ? `${modelStatus.model} ready`
-                : `Ollama ${modelStatus.isAvailable ? 'model missing' : 'offline'}`
-              : 'Checking model...'}
+            {modelStatus ? (modelReady ? 'AI ready' : 'AI offline') : 'Checking...'}
           </span>
         </div>
       </div>
@@ -147,28 +153,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
               />
             </div>
           </div>
-          <div className="mt-2 text-[10px] text-slate-400">
-            Source: {generationSource === 'qwen' ? `Qwen (${processed?.model ?? 'configured model'})` : generationSource === 'safe_fallback' ? 'Safe fallback' : 'Not generated yet'}
-          </div>
         </div>
-
-        {(requiresHumanReview || escalationReason) && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle size={15} />
-              Human review required
-            </div>
-            <p className="mt-1 leading-5">{escalationReason ?? 'This case was flagged by the AI or escalation rules.'}</p>
-          </div>
-        )}
-
-        {generationError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
-            <div className="font-semibold">Generation problem</div>
-            <div className="mt-1">{generationError}</div>
-            <div className="mt-1 text-red-700">A safe fallback draft is shown instead.</div>
-          </div>
-        )}
 
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <div className="mb-2 flex items-center justify-between">

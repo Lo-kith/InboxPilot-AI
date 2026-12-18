@@ -1,14 +1,19 @@
+import { useMemo } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { EmailList } from '../../components/EmailList';
-import { useInboxStore } from '../../stores/inboxStore';
+import { selectSelectedEmail, useInboxStore } from '../../stores/inboxStore';
 import { AiAssistantPanel } from '../ai-assistant/AiAssistantPanel';
 import { EmailConversation } from '../email-details/EmailConversation';
 
 export function InboxView() {
   const emails = useInboxStore((state) => state.emails);
+  const localDrafts = useInboxStore((state) => state.localDrafts);
   const selectedEmailId = useInboxStore((state) => state.selectedEmailId);
   const error = useInboxStore((state) => state.error);
-  const selectedEmail = emails.find((email) => email.id === selectedEmailId);
+  const selectedEmail = useMemo(
+    () => selectSelectedEmail({ emails, localDrafts, selectedEmailId }),
+    [emails, localDrafts, selectedEmailId]
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -19,17 +24,12 @@ export function InboxView() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
-          <EmailList />
-          {selectedEmail ? (
-            <EmailConversation email={selectedEmail} />
-          ) : (
-            <div className="flex flex-1 items-center justify-center bg-white text-sm text-slate-400">
-              Select an email to view the conversation and AI suggestions.
-            </div>
-          )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {selectedEmail ? <EmailConversation email={selectedEmail} /> : <EmailList />}
         </div>
-        {selectedEmail && <AiAssistantPanel email={selectedEmail} />}
+        {selectedEmail && !selectedEmail.id.startsWith('local-') && (
+          <AiAssistantPanel email={selectedEmail} />
+        )}
       </div>
     </div>
   );

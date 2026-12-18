@@ -2,62 +2,136 @@
 
 AI-assisted customer support inbox built for the Kelvin Home Appliances take-home assessment. It processes the **24 supplied emails**, matches them against the supplied service-ticket export, drafts context-aware replies with local Qwen 3.5, and requires **human approval for every reply**. The application never sends email.
 
+## Quick start (one command)
+
+Run the entire project (frontend, backend, and Ollama) with a single command from the repository root:
+
+**Linux / macOS / Git Bash:**
+
+```bash
+./start.sh
+```
+
+**Windows PowerShell:**
+
+```powershell
+.\start.ps1
+```
+
+What the single-command script does automatically:
+
+1. Creates `backend/.env` from `.env.example` if missing.
+2. Detects whether Docker is running:
+   - **Docker mode (default when Docker is running):**
+     - If Ollama is already running on your machine (`http://localhost:11434`), it reuses your host Ollama and starts `backend` + `frontend` in Docker.
+     - Otherwise it starts the full Docker Compose stack (`ollama`, `ollama-init` to pull `qwen3.5:2b`, `backend`, and `frontend`).
+   - **Local fallback mode (if Docker is unavailable or `--local` / `-Local` is passed):** installs npm dependencies if missing and runs `npm run dev`.
+3. Waits for the backend health check and prints the ready URLs:
+   - **Frontend:** `http://localhost:5173`
+   - **Backend health:** `http://localhost:3001/api/health`
+
+Additional script flags:
+
+| Action | Bash (`start.sh`) | PowerShell (`start.ps1`) |
+| --- | --- | --- |
+| Auto-detect Docker or local Node.js | `./start.sh` | `.\start.ps1` |
+| Force Docker Compose mode | `./start.sh --docker` | `.\start.ps1 -Docker` |
+| Force local Node.js mode | `./start.sh --local` | `.\start.ps1 -Local` |
+| Stop Docker containers | `./start.sh --stop` | `.\start.ps1 -Stop` |
+| Follow Docker logs | `./start.sh --logs` | `.\start.ps1 -Logs` |
+
+---
+
+## Run with Docker Compose directly
+
+You can also run the full stack directly with Docker Compose (no host Node.js or host Ollama required):
+
+```bash
+docker compose up --build
+```
+
+Services defined in `docker-compose.yml`:
+
+| Service | Container | Port | Purpose |
+| --- | --- | --- | --- |
+| `frontend` | `inboxpilot-frontend` | `5173 -> 80` | Nginx serving the built React UI and proxying `/api/*` to `backend` |
+| `backend` | `inboxpilot-backend` | `3001 -> 3001` | Express API server reading `./data` and writing `./outputs` |
+| `ollama` | `inboxpilot-ollama` | internal `11434` | Local Ollama runtime persisted in the `ollama_data` volume |
+| `ollama-init` | `inboxpilot-ollama-init` | — | Pulls `OLLAMA_MODEL` (`qwen3.5:2b` by default) into `ollama_data` |
+
+Stop containers:
+
+```bash
+docker compose down
+```
+
+> **Note:** On first startup without a local Ollama instance, `ollama-init` pulls `qwen3.5:2b` in the background. The UI is immediately usable and falls back safely until the model finishes downloading.
+
+---
+
 ## What it does
 
-- Gmail-inspired three-pane UI: sidebar, email list, conversation detail, AI assistant panel.
+- Gmail-inspired three-pane UI: sidebar (`Inbox`, `Starred`, `Snoozed`, `Sent`, `Drafts`, `Important`, `All Mail`, `Spam`, `Trash`), email list, conversation detail, AI assistant panel.
 - Loads the real client dataset from `data/client-inbox.json`.
 - Deterministic intent/priority classification and email-to-ticket matching.
 - Escalates sensitive, ambiguous, legal, safety, and non-support messages.
 - Uses Ollama's native `/api/chat` with the installed `qwen3.5:2b` tag.
 - Validates model JSON with Zod and applies safety checks.
 - Writes all 24 processed results to `outputs/processed-emails.json`.
-- Review actions (approve / reject / edit / human review) change local state only.
+- Review actions (approve / reject / edit / human review) and Compose drafts change local state only.
 
 ## Architecture
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the final architecture, request flow, and risk notes.
 
 ```text
-frontend/   React + TypeScript + Vite + Tailwind + Zustand + Axios + Lucide
-backend/    Express + TypeScript + Zod
-data/       Original client dataset
-outputs/    Processed results
-docs/       Architecture and analysis
-tests/      Backend Vitest suites (backend/tests)
+frontend/       React + TypeScript + Vite + Tailwind + Zustand + Axios + Lucide
+  Dockerfile    Multi-stage Node build -> Nginx runtime
+  nginx.conf    SPA fallback + /api/ reverse proxy to backend:3001
+backend/        Express + TypeScript + Zod
+  Dockerfile    Multi-stage Node build -> production Node runtime
+data/           Original client dataset
+outputs/        Processed results
+docs/           Architecture and analysis
+backend/tests/  Backend Vitest suites
+docker-compose.yml
+start.sh        One-command startup script (Linux/macOS/Git Bash)
+start.ps1       One-command startup script (Windows PowerShell)
 ```
 
-Detailed structure:
+Detailed source structure:
 
 ```text
 frontend/src/
-  components/        TopBar, Sidebar, EmailList, EmailRow, StatusPill, dialogs
-  features/inbox/    InboxView
+  components/              TopBar, Sidebar, EmailList, EmailRow, StatusPill, dialogs
+  features/inbox/          InboxView
   features/email-details/  EmailConversation
   features/ai-assistant/   AiAssistantPanel
   features/ticket-details/ TicketDetails
   features/email-actions/  EmailActionBar, ComposeDialog
-  layouts/           MailLayout
-  hooks/             Reserved for future hooks
-  services/          Axios API client
-  stores/            Zustand inbox store
-  types/             Shared frontend types
-  utils/             Formatting helpers
+  layouts/                 MailLayout
+  services/                Axios API client
+  stores/                  Zustand inbox store
+  types/                   Shared frontend types
+  utils/                   Formatting helpers
 
 backend/src/
-  modules/emails/       loader, schema, types, service, controller, routes
-  modules/tickets/      types, schema, service, controller, routes
-  modules/classification/ types, service
-  modules/ai-assistant/ prompts, types, service, safety, processing, controller, routes
-  modules/escalation/   types, service
-  modules/review/       types, schema, service, controller, routes
-  integrations/ollama/  client, service, types
-  config/               environment
-  middleware/           error handling
-  utils/                file I/O
+  modules/emails/          loader, schema, types, service, controller, routes
+  modules/tickets/         types, schema, service, controller, routes
+  modules/classification/  types, service
+  modules/ai-assistant/    prompts, types, service, safety, processing, controller, routes
+  modules/escalation/      types, service
+  modules/review/          types, schema, service, controller, routes
+  integrations/ollama/     client, service, types
+  config/                  environment
+  middleware/              error handling
+  utils/                   file I/O
   app.ts, server.ts
 ```
 
-## Prerequisites
+## Manual local setup (without Docker)
+
+### Prerequisites
 
 - Node.js 20+ (tested with Node 26)
 - npm
@@ -77,7 +151,7 @@ OLLAMA_MODEL=qwen3.5:2b
 
 Use the exact tag shown by `ollama list` if your machine differs.
 
-## Configuration
+### Configuration
 
 Copy the example environment file before starting the backend:
 
@@ -88,7 +162,7 @@ cp .env.example backend/.env
 On Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example backend/.env
+Copy-Item .env.example backend\.env
 ```
 
 `backend/.env`:
@@ -102,7 +176,7 @@ PORT=3001
 
 Secrets are not committed. `.env` is ignored by Git.
 
-## Installation and startup
+### Installation and startup
 
 ```bash
 npm install
@@ -128,7 +202,11 @@ From the repository root:
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Start frontend and backend together |
+| `./start.sh` / `.\start.ps1` | Single-command start (Docker or local fallback) |
+| `npm run docker:up` | Build and start containers with `docker compose` |
+| `npm run docker:down` | Stop containers with `docker compose down` |
+| `npm run docker:logs` | Tail container logs |
+| `npm run dev` | Start frontend and backend together locally |
 | `npm run build` | Type-check/build backend and frontend |
 | `npm test` | Run backend Vitest suites |
 | `npm run ollama:check` | Check Ollama and configured model |
@@ -208,8 +286,8 @@ The file records whether each result came from Qwen (`generationSource: "qwen"`)
 - Review state is in memory and resets on backend restart.
 - Sender names are not present in the client export; the loader labels them `Customer M01` ... `Customer M24`.
 - The model is a 2B local model; wording quality varies. Safety checks catch major unsupported claims but are not exhaustive.
-- No real email sending, CRM, calendar, identity, or database integration exists.
-- The dataset is a one-day snapshot from the client brief, not a live inbox.
+- No real email sending, calendar, CRM, or identity database integration exists by design.
+- The dataset is a one-day snapshot from the client brief, not a live feed.
 
 ## Documentation
 

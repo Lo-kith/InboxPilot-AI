@@ -33,11 +33,7 @@ export function approveEmailDraft(request: Request, response: Response): void {
     return;
   }
 
-  if (parsedBody.data.suggestedReply) {
-    editDraft(request.params.emailId, parsedBody.data.suggestedReply);
-  }
-
-  const record = approveDraft(request.params.emailId);
+  const record = approveDraft(request.params.emailId, parsedBody.data.suggestedReply);
   if (!record) {
     sendMissingRecord(response);
     return;
