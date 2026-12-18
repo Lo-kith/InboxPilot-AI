@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   AlertCircle,
   Archive,
@@ -10,7 +11,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { useInboxStore, selectVisibleEmails } from '../stores/inboxStore';
+import { useInboxStore, selectFolderCounts, selectVisibleEmails } from '../stores/inboxStore';
 
 interface SidebarProps {
   onCompose: () => void;
@@ -31,30 +32,20 @@ const folderItems = [
 export function Sidebar({ onCompose }: SidebarProps) {
   const activeFolder = useInboxStore((state) => state.activeFolder);
   const setActiveFolder = useInboxStore((state) => state.setActiveFolder);
-  const summary = useInboxStore((state) => state.summary);
+  const emails = useInboxStore((state) => state.emails);
+  const localDrafts = useInboxStore((state) => state.localDrafts);
+  const processedByEmailId = useInboxStore((state) => state.processedByEmailId);
+  const reviews = useInboxStore((state) => state.reviews);
   const visibleCount = useInboxStore((state) => selectVisibleEmails(state).length);
 
+  const folderCounts = useMemo(
+    () => selectFolderCounts({ emails, localDrafts, processedByEmailId, reviews }),
+    [emails, localDrafts, processedByEmailId, reviews]
+  );
+
   const countForFolder = (key: string): number | undefined => {
-    switch (key) {
-      case 'inbox':
-        return summary?.unread;
-      case 'starred':
-        return summary?.starred;
-      case 'snoozed':
-        return summary?.snoozed;
-      case 'sent':
-        return summary?.sent;
-      case 'drafts':
-        return summary?.drafts;
-      case 'important':
-        return summary?.important;
-      case 'spam':
-        return summary?.spam;
-      case 'trash':
-        return summary?.trash;
-      default:
-        return undefined;
-    }
+    if (key === 'allMail') return undefined;
+    return folderCounts[key];
   };
 
   return (

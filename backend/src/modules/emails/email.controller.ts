@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express';
+import { getProcessedOutput } from '../ai-assistant/processing.store.js';
+import { getAllReviewRecords } from '../review/review.service.js';
 import {
   getAllEmails,
   getEmailById,
@@ -42,18 +44,29 @@ export async function patchEmail(request: Request, response: Response): Promise<
 }
 
 export async function getInboxSummary(_request: Request, response: Response): Promise<void> {
-  const emails = await getAllEmails();
+  const [emails, processedOutput] = await Promise.all([getAllEmails(), getProcessedOutput()]);
+  const processedStatusById = new Map(
+    processedOutput.results.map((result) => [result.emailId, result.processingStatus])
+  );
+  const reviewStatusById = new Map(
+    getAllReviewRecords().map((review) => [review.emailId, review.status])
+  );
   const countBy = (predicate: (email: (typeof emails)[number]) => boolean) =>
     emails.filter(predicate).length;
 
   response.json({
     summary: {
       inbox: emails.filter((email) => email.folder === 'inbox' && !email.isSnoozed).length,
-      unread: countBy((email) => email.folder === 'inbox' && !email.isRead),
+      unread: countBy((email) => email.folder === 'inbox' && !email.isSnoozed && !email.isRead),
       starred: countBy((email) => email.isStarred),
       snoozed: countBy((email) => email.isSnoozed),
       sent: countBy((email) => email.folder === 'sent'),
-      drafts: countBy((email) => email.folder === 'inbox' && !email.isRead),
+      drafts: countBy((email) => {
+        if (email.folder === 'spam' || email.folder === 'trash') return false;
+        const reviewStatus = reviewStatusById.get(email.id);
+        if (reviewStatus === 'approved' || reviewStatus === 'edited') return true;
+        return processedStatusById.get(email.id) === 'DRAFT_READY' && reviewStatus !== 'rejected';
+      }),
       important: countBy((email) => email.isImportant),
       allMail: emails.length,
       spam: countBy((email) => email.folder === 'spam'),

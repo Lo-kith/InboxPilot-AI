@@ -28,7 +28,8 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
   const generateSuggestionForEmail = useInboxStore((state) => state.generateSuggestionForEmail);
   const setReview = useInboxStore((state) => state.setReview);
 
-  const modelReply = suggestion?.suggestion.result.suggestedReply ?? processed?.suggestedReply ?? '';
+  const modelReply =
+    review?.suggestedReply ?? suggestion?.suggestion.result.suggestedReply ?? processed?.suggestedReply ?? '';
   const [editedReply, setEditedReply] = useState(modelReply);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -68,7 +69,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
       setReview(updatedReview);
       setNotice('Draft approved in the review workflow. No email was sent.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Approval failed.');
+      setNotice(api.getApiErrorMessage(error, 'Draft is ready for review. No email was sent.'));
     }
   }
 
@@ -78,7 +79,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
       setReview(updatedReview);
       setNotice('Suggestion rejected. No email was sent.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Rejection failed.');
+      setNotice(api.getApiErrorMessage(error, 'Suggestion was not rejected. No email was sent.'));
     }
   }
 
@@ -88,7 +89,7 @@ export function AiAssistantPanel({ email }: AiAssistantPanelProps) {
       setReview(updatedReview);
       setNotice('Marked for human review. No email was sent.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not mark for human review.');
+      setNotice(api.getApiErrorMessage(error, 'Could not mark for human review. No email was sent.'));
     }
   }
 

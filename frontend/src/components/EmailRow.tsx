@@ -1,4 +1,4 @@
-﻿import { Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { useInboxStore } from '../stores/inboxStore';
 import type { EmailRecord } from '../types';
 import { formatEmailTime, getPriorityColor } from '../utils/format';
@@ -16,6 +16,7 @@ export function EmailRow({ email }: EmailRowProps) {
   const toggleChecked = useInboxStore((state) => state.toggleChecked);
   const toggleStar = useInboxStore((state) => state.toggleStar);
 
+  const isLocalDraft = email.id.startsWith('local-');
   const isSelected = selectedEmailId === email.id;
   const isChecked = checkedEmailIds.includes(email.id);
 
@@ -68,7 +69,9 @@ export function EmailRow({ email }: EmailRowProps) {
             <StatusPill label={processed.processingStatus} />
           </div>
         ) : (
-          <span className="text-[10px] text-slate-400">Not processed</span>
+          <span className="text-[10px] text-slate-400">
+            {isLocalDraft ? 'Local draft' : 'Not processed'}
+          </span>
         )}
       </div>
     </div>

@@ -19,6 +19,7 @@ export function ComposeDialog({ onClose }: ComposeDialogProps) {
       to,
       subject,
       body,
+      createdAt: new Date().toISOString(),
     });
     onClose();
   }

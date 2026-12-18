@@ -51,6 +51,7 @@ interface InboxState {
   generateSuggestionForEmail: (emailId: string) => Promise<void>;
   setReview: (review: ReviewRecord) => void;
   saveLocalDraft: (draft: LocalDraft) => void;
+  deleteLocalDraft: (draftId: string) => void;
 }
 
 const emptySummary: InboxSummary = {
@@ -68,6 +69,24 @@ const emptySummary: InboxSummary = {
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unexpected application error.';
+}
+
+function readLocalDrafts(): LocalDraft[] {
+  try {
+    const stored = window.localStorage.getItem('inboxpilot-local-drafts');
+    if (!stored) return [];
+    const parsed = JSON.parse(stored) as LocalDraft[];
+    return parsed.map((draft) => ({
+      ...draft,
+      createdAt: draft.createdAt ?? new Date(0).toISOString(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function persistLocalDrafts(drafts: LocalDraft[]): void {
+  window.localStorage.setItem('inboxpilot-local-drafts', JSON.stringify(drafts));
 }
 
 function indexProcessedResults(output: ProcessingOutput | null): Record<string, ProcessedEmailResult> {
@@ -94,7 +113,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   processedByEmailId: {},
   suggestions: {},
   reviews: {},
-  localDrafts: [],
+  localDrafts: readLocalDrafts(),
   isLoading: false,
   error: null,
   actionInProgress: false,
@@ -119,6 +138,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         processedOutput,
         processedByEmailId: indexProcessedResults(processedOutput),
         reviews: Object.fromEntries(reviews.map((review) => [review.emailId, review])),
+        localDrafts: readLocalDrafts(),
         selectedEmailId: emails[0]?.id ?? null,
         isLoading: false,
       });
@@ -135,11 +155,12 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     const query = get().searchQuery;
     set({ isLoading: true, error: null });
     try {
-      const [emails, summary, modelStatus, processedOutput] = await Promise.all([
+      const [emails, summary, modelStatus, processedOutput, reviews] = await Promise.all([
         api.fetchEmails(query),
         api.fetchEmailSummary(),
         api.fetchModelStatus(),
         api.fetchProcessedEmails(),
+        api.fetchReviews(),
       ]);
       set({
         emails,
@@ -147,6 +168,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         modelStatus,
         processedOutput,
         processedByEmailId: indexProcessedResults(processedOutput),
+        reviews: Object.fromEntries(reviews.map((review) => [review.emailId, review])),
         isLoading: false,
       });
     } catch (error) {
@@ -159,7 +181,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     void api.fetchEmails(query).then((emails) => set({ emails })).catch((error) => set({ error: getErrorMessage(error) }));
   },
 
-  setActiveFolder: (folder) => set({ activeFolder: folder }),
+  setActiveFolder: (folder) => set({ activeFolder: folder, selectedEmailId: null }),
   setSortOrder: (order) => set({ sortOrder: order }),
   setPriorityFilter: (priority) => set({ priorityFilter: priority }),
   setStatusFilter: (status) => set({ statusFilter: status }),
@@ -167,6 +189,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   selectEmail: async (emailId) => {
     const email = get().emails.find((item) => item.id === emailId);
     set({ selectedEmailId: emailId });
+
+    if (get().localDrafts.some((draft) => draft.id === emailId)) {
+      return;
+    }
 
     if (email && !email.isRead) {
       try {
@@ -259,16 +285,110 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   saveLocalDraft: (draft) => {
-    set((state) => ({
-      localDrafts: [...state.localDrafts, draft],
-      summary: state.summary ? { ...state.summary, drafts: state.localDrafts.length + 1 } : state.summary,
-    }));
+    set((state) => {
+      const normalizedDraft: LocalDraft = {
+        ...draft,
+        createdAt: draft.createdAt ?? new Date().toISOString(),
+      };
+      const localDrafts = [...state.localDrafts, normalizedDraft];
+      persistLocalDrafts(localDrafts);
+      return {
+        localDrafts,
+        activeFolder: 'drafts',
+        selectedEmailId: null,
+      };
+    });
+  },
+
+  deleteLocalDraft: (draftId) => {
+    set((state) => {
+      const localDrafts = state.localDrafts.filter((draft) => draft.id !== draftId);
+      persistLocalDrafts(localDrafts);
+      return {
+        localDrafts,
+        selectedEmailId: state.selectedEmailId === draftId ? null : state.selectedEmailId,
+      };
+    });
   },
 }));
 
+export function localDraftToEmailRecord(draft: LocalDraft): EmailRecord {
+  const trimmedBody = draft.body.trim();
+  return {
+    id: draft.id,
+    received: draft.createdAt ?? new Date(0).toISOString(),
+    subject: draft.subject || '(no subject)',
+    body: draft.body,
+    sender: 'You (local draft)',
+    recipient: draft.to || 'No recipient',
+    preview: trimmedBody ? trimmedBody.slice(0, 120) : '(empty draft)',
+    isRead: true,
+    isStarred: false,
+    isImportant: false,
+    folder: 'inbox',
+    isSnoozed: false,
+  };
+}
+
+type DraftSourceState = Pick<
+  InboxState,
+  'emails' | 'localDrafts' | 'processedByEmailId' | 'reviews'
+>;
+
+export function isEmailDraft(
+  email: EmailRecord,
+  processedByEmailId: InboxState['processedByEmailId'],
+  reviews: InboxState['reviews']
+): boolean {
+  if (email.folder === 'spam' || email.folder === 'trash') {
+    return false;
+  }
+  const reviewStatus = reviews[email.id]?.status;
+  if (reviewStatus === 'approved' || reviewStatus === 'edited') {
+    return true;
+  }
+  return (
+    processedByEmailId[email.id]?.processingStatus === 'DRAFT_READY' &&
+    reviewStatus !== 'rejected'
+  );
+}
+
+export function selectDraftEmails(state: DraftSourceState): EmailRecord[] {
+  const localRecords = state.localDrafts.map(localDraftToEmailRecord);
+  const replyDraftEmails = state.emails.filter((email) =>
+    isEmailDraft(email, state.processedByEmailId, state.reviews)
+  );
+  return [...localRecords, ...replyDraftEmails];
+}
+
+export function selectSelectedEmail(
+  state: Pick<InboxState, 'emails' | 'localDrafts' | 'selectedEmailId'>
+): EmailRecord | undefined {
+  if (!state.selectedEmailId) return undefined;
+  const email = state.emails.find((item) => item.id === state.selectedEmailId);
+  if (email) return email;
+  const localDraft = state.localDrafts.find((draft) => draft.id === state.selectedEmailId);
+  return localDraft ? localDraftToEmailRecord(localDraft) : undefined;
+}
+
+export function selectFolderCounts(state: DraftSourceState): Record<string, number> {
+  return {
+    inbox: state.emails.filter(
+      (email) => email.folder === 'inbox' && !email.isSnoozed && !email.isRead
+    ).length,
+    starred: state.emails.filter((email) => email.isStarred).length,
+    snoozed: state.emails.filter((email) => email.isSnoozed).length,
+    sent: state.emails.filter((email) => email.folder === 'sent').length,
+    drafts: selectDraftEmails(state).length,
+    important: state.emails.filter((email) => email.isImportant).length,
+    spam: state.emails.filter((email) => email.folder === 'spam').length,
+    trash: state.emails.filter((email) => email.folder === 'trash').length,
+  };
+}
+
 type VisibleEmailState = Pick<
   InboxState,
-  'emails' | 'activeFolder' | 'sortOrder' | 'priorityFilter' | 'statusFilter' | 'processedByEmailId' | 'localDrafts'
+  'emails' | 'activeFolder' | 'sortOrder' | 'priorityFilter' | 'statusFilter' | 'processedByEmailId' | 'localDrafts' | 'reviews'
 >;
 
 export function selectVisibleEmails(state: VisibleEmailState): EmailRecord[] {
@@ -285,20 +405,7 @@ export function selectVisibleEmails(state: VisibleEmailState): EmailRecord[] {
       emails = emails.filter((email) => email.folder === 'sent');
       break;
     case 'drafts':
-      emails = state.localDrafts.map((draft) => ({
-        id: draft.id,
-        received: new Date().toISOString(),
-        subject: draft.subject || '(no subject)',
-        body: draft.body,
-        sender: 'You (local draft)',
-        recipient: draft.to,
-        preview: draft.body.slice(0, 120),
-        isRead: true,
-        isStarred: false,
-        isImportant: false,
-        folder: 'inbox' as const,
-        isSnoozed: false,
-      }));
+      emails = selectDraftEmails(state);
       break;
     case 'important':
       emails = emails.filter((email) => email.isImportant);

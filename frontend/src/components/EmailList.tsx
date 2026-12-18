@@ -3,6 +3,18 @@ import { ListFilter } from 'lucide-react';
 import { selectVisibleEmails, useInboxStore } from '../stores/inboxStore';
 import { EmailRow } from './EmailRow';
 
+const folderLabels: Record<string, string> = {
+  inbox: 'Inbox',
+  starred: 'Starred',
+  snoozed: 'Snoozed',
+  sent: 'Sent',
+  drafts: 'Drafts',
+  important: 'Important',
+  allMail: 'All Mail',
+  spam: 'Spam',
+  trash: 'Trash',
+};
+
 export function EmailList() {
   const emailsState = useInboxStore((state) => state.emails);
   const activeFolder = useInboxStore((state) => state.activeFolder);
@@ -11,6 +23,7 @@ export function EmailList() {
   const statusFilter = useInboxStore((state) => state.statusFilter);
   const processedByEmailId = useInboxStore((state) => state.processedByEmailId);
   const localDrafts = useInboxStore((state) => state.localDrafts);
+  const reviews = useInboxStore((state) => state.reviews);
   const emails = useMemo(
     () =>
       selectVisibleEmails({
@@ -21,8 +34,9 @@ export function EmailList() {
         statusFilter,
         processedByEmailId,
         localDrafts,
+        reviews,
       }),
-    [emailsState, activeFolder, sortOrder, priorityFilter, statusFilter, processedByEmailId, localDrafts]
+    [emailsState, activeFolder, sortOrder, priorityFilter, statusFilter, processedByEmailId, localDrafts, reviews]
   );
   const setSortOrder = useInboxStore((state) => state.setSortOrder);
   const setPriorityFilter = useInboxStore((state) => state.setPriorityFilter);
@@ -32,7 +46,9 @@ export function EmailList() {
   return (
     <section className="flex min-w-0 flex-1 flex-col border-r border-slate-200 bg-white lg:min-w-[420px]">
       <div className="flex h-12 items-center gap-3 border-b border-slate-200 px-4">
-        <span className="text-sm font-semibold capitalize text-slate-700">{activeFolder}</span>
+        <span className="text-sm font-semibold text-slate-700">
+          {folderLabels[activeFolder] ?? activeFolder}
+        </span>
         <span className="text-xs text-slate-400">{emails.length} messages</span>
         <div className="ml-auto flex items-center gap-2">
           <ListFilter size={15} className="text-slate-400" />
