@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+*.local
+outputs/processed-emails.json
+outputs/ollama-check.json
+.DS_Store
