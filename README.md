@@ -80,9 +80,55 @@ docker compose down
 - Writes all 24 processed results to `outputs/processed-emails.json`.
 - Review actions (approve / reject / edit / human review) and Compose drafts change local state only.
 
-## Architecture
+## How it works (architecture)
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the final architecture, request flow, and risk notes.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture and risk notes.
+
+### Three parts
+
+1. **Frontend (React + TypeScript + Vite + Tailwind)** — a Gmail-inspired inbox with a sidebar, email list, conversation view, and an AI assistant panel where suggested drafts are reviewed.
+2. **Backend (Express + TypeScript + Zod)** — loads emails and service tickets, classifies intent/priority, matches emails to tickets, calls the local AI model, validates output, and manages human review (approve / reject / edit / human-review).
+3. **Ollama (local Qwen 3.5:2b)** — runs entirely on your machine. Only the backend talks to it. The frontend never contacts Ollama directly.
+
+### Request flow
+
+```
+Browser
+  -> GET /api/emails, /api/tickets, /api/ai/processed
+     -> Express modules
+        -> data/client-inbox.json (validated with Zod)
+        -> outputs/processed-emails.json (cached batch output)
+
+Browser (Generate / Regenerate suggestion)
+  -> POST /api/ai/suggestions/:emailId
+     -> classification -> ticket matching -> escalation pre-check
+     -> Ollama /api/chat with Qwen 3.5
+     -> Zod validation -> safety validation -> structured suggestion
+     -> Frontend panel (editable draft)
+
+Browser (Approve / Reject / Edit / Human review)
+  -> POST /api/reviews/:emailId/*
+     -> In-memory review state
+     -> UI review state update
+     -> No email is ever sent
+```
+
+### Safety boundaries (human-in-the-loop by design)
+
+- **No automatic sending.** There is no mail provider integration. Approval only changes local review state.
+- **Every draft is editable** before a human approves it.
+- **Model output is treated as untrusted.** It is parsed and validated with Zod; unsafe replies are rejected.
+- **No fabricated claims.** The AI cannot claim an issue is resolved unless the ticket data confirms it, and dated promises are rejected without a verified ticket.
+- **Fail-safe fallback.** If Ollama is offline, the model is missing, the request times out, JSON is invalid, or safety checks fail, the system shows a conservative fallback draft with a visible error reason instead of blanking out.
+
+### Key design decisions
+
+- **Deterministic routing + AI drafting:** intent, priority, and category are decided by local rules (reproducible); Qwen only drafts the reply text. This cuts down model variance on routing.
+- **Cached batch output:** the UI reads `outputs/processed-emails.json` instead of calling the model 24 times on page load.
+- **Safe fallback over blank UI:** when generation fails, the email still appears with a conservative draft and a visible failure reason.
+- **In-memory review state:** sufficient for this single-server assessment. Production would persist this in a database.
+
+### Source structure
 
 ```text
 frontend/       React + TypeScript + Vite + Tailwind + Zustand + Axios + Lucide
